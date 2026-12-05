@@ -1,0 +1,888 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A1 ETL SQL · Workflow and interface</title>
+
+<style>
+:root{
+  --ink:#152730;--text:#233943;--muted:#4f6470;--line:#cddce1;--wash:#eff5f5;
+  --accent:#075c56;--mint:#dcefeb;--amber:#86501c;--cream:#fff3da;--white:#fff;
+}
+*{box-sizing:border-box}
+html{background:#e2e9ea;color:var(--ink);font:10.4pt/1.43 Arial,"Liberation Sans","DejaVu Sans",sans-serif;
+  print-color-adjust:exact;-webkit-print-color-adjust:exact}
+body{margin:0}
+.sheet{
+  width:210mm;height:296.8mm;margin:8mm auto;background:var(--white);
+  padding:12mm 14mm 13mm;position:relative;counter-increment:folio;
+}
+main{counter-reset:folio}
+@page{size:A4;margin:0}
+@media print{
+  html{background:white}
+  .sheet{margin:0;break-after:page}
+  .sheet:last-child{break-after:auto}
+}
+.kicker{color:var(--accent);font-size:8.4pt;font-weight:700;letter-spacing:.085em;text-transform:uppercase;margin:0 0 2.5mm}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:24pt;line-height:1.08;letter-spacing:-.025em}
+h2{font-size:22pt;line-height:1.1;letter-spacing:-.018em}
+h3{font-size:11.5pt;line-height:1.25}
+.heading{padding-bottom:4mm;margin-bottom:4.5mm;border-bottom:1.4mm solid var(--accent)}
+p+p{margin-top:2.2mm}
+a{color:var(--accent);text-underline-offset:2px}
+code{font-family:"DejaVu Sans Mono",Consolas,monospace;font-size:.88em;overflow-wrap:anywhere}
+ul,ol{padding-left:5mm;margin:2.2mm 0 0}
+li+li{margin-top:1.5mm}
+figure{margin:0 0 3.6mm;break-inside:avoid}
+figure img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:2mm}
+figure img.fit{height:var(--max);object-fit:contain;background:var(--wash)}
+figure img.crop{height:var(--max);object-fit:cover;object-position:var(--anchor, top)}
+figcaption{font-size:8pt;color:var(--muted);padding-top:1.3mm;line-height:1.32}
+.subtitle{font-size:13pt;line-height:1.35;color:var(--text)}
+.after{margin-top:3.6mm}
+.columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4mm}
+.columns.tight{gap:3mm}
+.columns figure{margin-bottom:2.8mm}
+.box{padding:3.4mm 4mm;background:var(--wash);border-left:1mm solid var(--accent);break-inside:avoid}
+.box p{margin-top:1.1mm}
+.box.warn{background:var(--cream);border-left-color:var(--amber)}
+.picture-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4mm;align-items:start}
+.picture-pair img{max-height:49mm;object-fit:contain;background:var(--wash)}
+.small{font-size:8.5pt;color:var(--muted)}
+.flow{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4.6mm;margin:0 0 3mm}
+.flow>div{background:var(--wash);border-top:1mm solid var(--accent);padding:3mm 3.3mm;position:relative;min-height:23mm}
+.flow>div+div::before{content:"→";position:absolute;left:-4.5mm;top:7.2mm;color:var(--accent);font-weight:bold}
+.flow strong{display:block;font-size:10pt}
+.flow span{display:block;font-size:8.4pt;color:var(--muted);margin-top:1mm}
+.quality-totals{display:grid;grid-template-columns:11fr 4fr;gap:1mm}
+.quality-totals>div{padding:2.2mm 3mm;background:var(--mint);color:#073e38;font-weight:700}
+.quality-totals>div+div{background:var(--cream);color:#743e16}
+.schema{background:var(--wash);padding:3.5mm;margin:0 0 3.5mm}
+.schema-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3.8mm;margin:1.6mm 0}
+.schema-row>div{padding:2mm 2.2mm;background:white;border-top:.8mm solid var(--accent);min-height:16mm}
+.schema-row code{font-size:7.7pt;font-weight:700}
+.schema-row small{display:block;font-size:8.2pt;margin-top:.7mm;color:var(--muted)}
+.schema-row .temp{border-top-color:var(--amber)}
+.schema-link{text-align:center;color:var(--accent);font-size:8.3pt;font-weight:700}
+.jump{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3mm;margin-top:4mm}
+.jump a{display:block;padding:2mm 2.8mm;background:var(--wash);text-decoration:none;font-size:9pt;font-weight:700}
+.jump a span{color:var(--muted);font-weight:400;display:block;font-size:8pt;margin-top:.5mm}
+table{width:100%;border-collapse:collapse;font-size:9.1pt;line-height:1.28}
+th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:1.8mm 2mm}
+th{background:var(--wash);color:var(--accent);font-size:8.4pt}
+td:first-child{font-weight:700}
+.dense{font-size:8.15pt}
+.dense th,.dense td{padding:1.1mm 1.6mm}
+.dense td code{font-size:.9em}
+pre{font:8.7pt/1.45 "DejaVu Sans Mono",Consolas,monospace;background:#142d35;color:#e5f4f1;
+  padding:3mm 3.8mm;border-radius:2mm;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.folio{position:absolute;bottom:6mm;left:14mm;right:14mm;
+  color:var(--muted);border-top:1px solid var(--line);padding-top:1.3mm;display:flex;justify-content:space-between;font-size:8pt}
+.folio::after{content:counter(folio,decimal-leading-zero);font-weight:700;color:var(--accent)}
+.badges{display:flex;gap:2mm;flex-wrap:wrap;margin:1.5mm 0 3mm}
+.badges span{background:var(--wash);color:var(--accent);padding:1mm 2.1mm;font-size:8.5pt;font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<section class="sheet" id="workflow">
+  <header class="heading"><p class="kicker">A1 ETL SQL</p><h1>How the A1 ETL Oracle SQL API works</h1></header>
+  <figure>
+    <img src="../readme-images/screen-topology.png" alt="Connections between the partner, web portal, FastAPI, queue, Airflow, Python ETL and Oracle">
+    <figcaption>Data and control flow. Partners submit CSV files through the portal or directly to FastAPI. Operators can use either the portal or the native Airflow interface.</figcaption>
+  </figure>
+  <p class="subtitle">From a partner CSV to a quality report and a current charge in Oracle 19c.</p>
+  <div class="flow after" role="img" aria-label="Intake, validation, Oracle writes and publication">
+    <div><strong>Receive</strong><span>File receipt with file_id and checksum.</span></div>
+    <div><strong>Validate</strong><span>Airflow runs Python ETL. Errors link to source rows.</span></div>
+    <div><strong>Apply</strong><span>Oracle records the attempt, updates the mart and writes history.</span></div>
+    <div><strong>Report</strong><span>Quality, successful records, adjustments and exports.</span></div>
+  </div>
+  <p>Follow one file to see which rows were accepted, why others failed and which delivery changed a charge. The following pages cover Oracle tables, the three portal tabs and individual operations.</p>
+  <nav class="jump" aria-label="Document sections">
+    <a href="#data">Oracle tables<span>Storage model</span></a>
+    <a href="#screen-partners">Three screens<span>Partners, ETL and API</span></a>
+    <a href="#runbook">Runbook<span>Walkthrough and pilot criteria</span></a>
+  </nav>
+  <p class="small after">Portal screenshots use synthetic data. The Airflow, Swagger and ReDoc screenshots come from the local demo. You can read this PDF offline.</p>
+  <p class="small after">Service interfaces: <a href="#native-airflow">Airflow</a> · <a href="#native-dag">DAG</a> · <a href="#native-swagger">Swagger UI</a> · <a href="#native-redoc">ReDoc</a> · <a href="#etl-os">ETL+Observe+Serve</a> · <a href="#file-lifecycle">CSV retention</a></p>
+  <div class="folio">A1 ETL SQL · architecture</div>
+</section>
+
+
+<section class="sheet" id="etl-os">
+  <header class="heading"><p class="kicker">A1 ETL SQL</p><h2>Architecture</h2></header>
+  <figure>
+    <div class="schema" role="img" aria-label="ETL, observation and reporting workflow. FastAPI receives the file, Python validates it, Oracle records results, Airflow tracks execution, and the BFF and FastAPI serve reports.">
+      <h3>ETL+Observe+Serve Workflow (Extract-Transform-Load)</h3>
+      <div class="flow after">
+        <div><strong>Extract</strong><span>FastAPI · file intake and SHA-256</span></div>
+        <div><strong>Transform</strong><span>Python · validation, duplicates and batches</span></div>
+        <div><strong>Load</strong><span>Oracle · transaction, MERGE and history</span></div>
+        <div><strong>Observe</strong><span>Airflow · runs, attempts and logs</span></div>
+        <div><strong>Serve</strong><span>BFF and FastAPI · reports and mart</span></div>
+      </div>
+    </div>
+    <figcaption>From incoming bytes to a traceable result. Airflow records execution and the portal and API report the outcome for each file.</figcaption>
+  </figure>
+  <table>
+    <thead><tr><th>Stage</th><th>Implementation and observable result</th></tr></thead>
+    <tbody>
+      <tr><td>Extract</td><td>FastAPI streams bytes to a private directory and calculates SHA-256. Registration and ETL have separate statuses. The queue can recover a received fragment after an interruption.</td></tr>
+      <tr><td>Transform</td><td>Python checks the header, encoding, types, times, amounts, statuses and duplicates. Identical rows count once. Different valid records with the same <code>call_id</code> in one file are rejected as conflicting. The worker reads in blocks and sends bounded batches to Oracle temporary tables. Duplicate checks span the entire file.</td></tr>
+      <tr><td>Load</td><td>Oracle copies accepted rows and errors from temporary tables, records history and applies changes with <code>MERGE</code>. One transaction covers one file. Locking the partner row serializes updates for that partner.</td></tr>
+      <tr><td>Observe</td><td>Airflow stores runs and task attempts. Structured events record technical IDs, duration, processed and rejected row counts, failure indicators and queue age. The file report provides row-level detail.</td></tr>
+      <tr><td>Serve</td><td>The BFF manages sessions and roles. FastAPI checks the token's partner binding. File lists, quality results, history and the current mart are available through the portal and API.</td></tr>
+    </tbody>
+  </table>
+  <p class="after"><a href="#data">Next page · Oracle ETL tables</a> · <a href="#file-lifecycle">CSV lifecycle and retention</a></p>
+  <div class="folio">A1 ETL SQL · ETL+Observe+Serve Workflow</div>
+</section>
+
+<section class="sheet" id="data">
+  <header class="heading"><p class="kicker">Data model</p><h2>Oracle ETL tables</h2></header>
+  <figure>
+    <div class="schema" role="img" aria-label="Partners link to registered files and charges. Files link to attempts, and attempts to accepted rows and rejection reasons">
+      <div class="schema-row">
+        <div><code>PARTNER_ETL_PARTNERS</code><small>Partner · partner_id</small></div>
+        <div><code>PARTNER_ETL_FILES</code><small>Receipt and source · file_id</small></div>
+        <div><code>PARTNER_ETL_ATTEMPTS</code><small>Attempt · id, file_id, run_id</small></div>
+      </div>
+      <div class="schema-link">Partner → files → attempts ↓</div>
+      <div class="schema-row">
+        <div><code>PARTNER_ETL_ACCEPTED</code><small>Validated rows by attempt_id</small></div>
+        <div><code>PARTNER_ETL_REJECTIONS</code><small>Row and reason by attempt_id</small></div>
+        <div><code>PARTNER_CALLS</code><small>Current value by (partner_id, call_id)</small></div>
+      </div>
+      <div class="schema-link">Validated rows → mart → change history ↓</div>
+      <div class="schema-row">
+        <div class="temp"><code>PARTNER_ETL_STAGE_ROWS</code><small>Staged batch rows</small></div>
+        <div class="temp"><code>PARTNER_ETL_STAGE_REJECTED</code><small>Staged error codes</small></div>
+        <div><code>PARTNER_CALL_HISTORY</code><small>Before and after values by call_row_id</small></div>
+      </div>
+    </div>
+    <figcaption>Logical schema of <code>ETL_TEST</code> in Oracle 19c. Staging tables are populated before the file result is committed.</figcaption>
+  </figure>
+  <table>
+    <thead><tr><th>Question</th><th>Where to look</th></tr></thead>
+    <tbody>
+      <tr><td>Which file arrived?</td><td>The registry holds its name, size, SHA-256, receipt time, completeness flag and latest attempt ID. Original bytes reside in the private queue.</td></tr>
+      <tr><td>How was it processed?</td><td>The attempt records its mode, counters, file error and a reference to the original for a duplicate. The pair <code>(file_id, run_id)</code> is unique.</td></tr>
+      <tr><td>Why was a row rejected?</td><td>A row may have several reasons. The summary counts rejected rows separately from failed checks.</td></tr>
+      <tr><td>What is the current charge?</td><td>The mart keeps one current version per partner call, linked to the source file. A <code>failed</code> status removes the call from current charge results.</td></tr>
+      <tr><td>Which delivery changed it?</td><td>History stores old and new values as JSON, the time of change and the source. Use it to trace a correction to its delivery.</td></tr>
+    </tbody>
+  </table>
+  <div class="box after"><h3>One transaction per file</h3><p>Oracle staging tables receive batches of rows and errors. The worker records the attempt, applies <code>MERGE</code> and writes history in one transaction. <code>COMMIT</code> clears the temporary data.</p></div>
+  <div class="folio">A1 ETL SQL · Oracle 19c</div>
+</section>
+
+<section class="sheet" id="screen-partners">
+  <header class="heading"><p class="kicker">Main screens · 1 of 3</p><h2>Partners</h2></header>
+  <figure>
+    <img src="../readme-images/screen-upload.png" alt="Partners screen with partner selection, CSV upload, limits and delivery list">
+    <figcaption>Administrators select the partner on whose behalf they upload. Partner accounts use their assigned scope.</figcaption>
+  </figure>
+  <div class="columns">
+    <div class="box"><h3>Upload a CSV</h3><p>Select one or more files and click Upload files. The browser sends them in sequence and shows progress.</p></div>
+    <div class="box"><h3>Check a delivery</h3><p>The list shows receipt date, status, latest processing ID, acceptance rate and size. Click a filename for its report.</p></div>
+  </div>
+  <p class="after">Partners can submit files and read results on this screen. Processing status updates independently of byte transfer progress.</p>
+  <p class="after"><a href="#upload-details">File intake and receipt details</a> · <a href="#file-quality">Quality report</a></p>
+  <div class="folio">A1 ETL SQL · partner portal</div>
+</section>
+
+<section class="sheet" id="screen-etl">
+  <header class="heading"><p class="kicker">Main screens · 2 of 3</p><h2>ETL</h2></header>
+  <figure>
+    <img src="../readme-images/screen-airflow.png" alt="ETL screen with Airflow runs, run details and DAG tasks">
+    <figcaption>Use the top row of the ETL tab to switch between file reports and Airflow run reports.</figcaption>
+  </figure>
+  <figure><img class="fit" style="--max:57mm" src="../readme-images/reports-files.png" alt="ETL report filters for partner, period and report type above the file list">
+    <figcaption>Select Partner file reports to open the file list and report selector.</figcaption></figure>
+  <div class="columns">
+    <div class="box"><h3>File reports</h3><p>Choose a partner, period and report type. Compare attempts, source calls, the mart and history.</p></div>
+    <div class="box"><h3>Airflow runs</h3><p>Start the queue, set the daily schedule and inspect tasks, try numbers and technical logs.</p></div>
+  </div>
+  <p class="after"><a href="#report-views">Report types</a> · <a href="#airflow-details">Airflow controls and diagnostics</a></p>
+  <div class="folio">A1 ETL SQL · operator workspace</div>
+</section>
+
+<section class="sheet" id="screen-api">
+  <header class="heading"><p class="kicker">Main screens · 3 of 3</p><h2>API</h2></header>
+  <figure>
+    <img src="../readme-images/api.png" alt="API catalog showing methods, CSV summary inputs, a request button and HTTP 200">
+    <figcaption>The catalog lists OpenAPI operations on the left. The right side shows purpose, parameters, examples and the response.</figcaption>
+  </figure>
+  <div class="columns">
+    <div class="box"><h3>Run a request in the portal</h3><p>Search by path, method or name. Enter parameters or select a CSV. The result and HTTP status appear below the form.</p></div>
+    <div class="box"><h3>Connect a partner system</h3><p>FastAPI accepts streaming CSV uploads and serves reports. Upload and read access use separate token permissions.</p></div>
+  </div>
+  <p class="after"><a href="#api-details">Reading requests and responses</a> · <a href="#api-fastapi">FastAPI routes</a> · <a href="#api-bff">BFF routes</a></p>
+  <div class="folio">A1 ETL SQL · HTTP integration</div>
+</section>
+
+<section class="sheet" id="roles">
+  <header class="heading"><p class="kicker">Access and navigation</p><h2>Four accounts, three roles</h2></header>
+  <figure>
+    <img src="../readme-images/screen-demo.png" alt="Demo sign-in screen with four test accounts">
+    <figcaption>Quick sign-in on the local demo. Click the button for an account to prefill the form.</figcaption>
+  </figure>
+  <div class="picture-pair">
+    <figure><img src="../readme-images/screen-login.png" alt="Sign-in confirmation dialog with masked password"><figcaption>Select a role and confirm sign-in. The password is masked.</figcaption></figure>
+    <figure><img src="../readme-images/screen-service-entry.png" alt="Confirmation before opening a service from the portal"><figcaption>Administrators see service links. In the demo a dialog confirms the transition.</figcaption></figure>
+  </div>
+  <table>
+    <thead><tr><th>Role</th><th>Responsibilities</th></tr></thead>
+    <tbody>
+      <tr><td>Partner</td><td>Uploads CSVs and sees only its own files and reports.</td></tr>
+      <tr><td>Specialist</td><td>Selects a partner for reports, triggers processing, changes schedules and reads logs.</td></tr>
+      <tr><td>Administrator</td><td>Has specialist access, can upload on behalf of partners and open Airflow, DAG, Swagger and ReDoc.</td></tr>
+    </tbody>
+  </table>
+  <p class="small after">In the demo, partners and staff share a web application and API. A production installation can separate external and internal services. The server enforces permissions and partner scope.</p>
+  <div class="folio">A1 ETL SQL · access</div>
+</section>
+
+<section class="sheet" id="upload-details">
+  <header class="heading"><p class="kicker">Partners · file intake</p><h2>Upload receipt and status</h2></header>
+  <figure>
+    <img class="crop" style="--max:78mm;--anchor:top" src="../readme-images/screen-upload.png" alt="CSV upload form showing active limits">
+    <figcaption>The form shows current limits. Administrators must choose a partner.</figcaption>
+  </figure>
+  <figure>
+    <img src="../readme-images/screen-upload-receipt.png" alt="Upload result with progress, HTTP 201, file ID and File report button">
+    <figcaption>Each file gets a receipt. Click File report to open the report for its assigned ID.</figcaption>
+  </figure>
+  <div class="columns">
+    <figure>
+      <img src="../readme-images/screen-upload-validation.png" alt="Form warning for missing fields">
+      <figcaption>Form validation lists the fields you need to complete.</figcaption>
+    </figure>
+    <div>
+      <h3>Reading the response</h3>
+      <ul>
+        <li><strong>201</strong> — the complete file was received and registered. Processing may still be queued.</li>
+        <li><strong>202</strong> — a fragment was received or registration was deferred. Check <code>upload_complete</code> and <code>state</code>.</li>
+        <li><strong>413 / 429 / 507</strong> — check the size, available slots or queue capacity.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="after">After an interruption, resubmit the complete file. A repeat delivery from the same partner gets its own receipt and links to the original by SHA-256.</p>
+  <div class="folio">A1 ETL SQL · intake and transfer results</div>
+</section>
+
+<section class="sheet" id="filters">
+  <header class="heading"><p class="kicker">Partners and ETL · tables</p><h2>Periods, sorting and statuses</h2></header>
+  <figure>
+    <img src="../readme-images/screen-sorting.png" alt="File list sorted by name with a sort-order tooltip">
+    <figcaption>Click a column heading to cycle through descending, ascending and original order on the current page.</figcaption>
+  </figure>
+  <div class="columns">
+    <figure>
+      <img class="fit" style="--max:73mm" src="../readme-images/screen-calendar.png" alt="Calendar highlighting a day with data">
+      <figcaption>The calendar highlights dates with data for the selection. Portal periods include both dates.</figcaption>
+    </figure>
+    <div>
+      <table>
+        <thead><tr><th>Status</th><th>Action</th></tr></thead>
+        <tbody>
+          <tr><td>Pending</td><td>Wait for the DAG or start the queue.</td></tr>
+          <tr><td>Processed</td><td>Review quality and accepted rows.</td></tr>
+          <tr><td>Partial</td><td>Investigate the interruption and check source completeness.</td></tr>
+          <tr><td>Invalid</td><td>Correct the structure or data and resubmit.</td></tr>
+          <tr><td>Duplicate</td><td>Open the original from the file report or via <code>duplicate_of</code>.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <p class="after">Select a period, click Apply and open a filename. Refresh list reloads the selection. Refresh status reloads the current file. Reports use receipt, call or change dates.</p>
+  <div class="folio">A1 ETL SQL · filters and status</div>
+</section>
+
+<section class="sheet" id="file-quality">
+  <header class="heading"><p class="kicker">File report · details</p><h2>Quality by processing attempt</h2></header>
+  <figure>
+    <img src="../readme-images/screen-quality.png" alt="Attempt 42 showing 15 rows read, 11 accepted and 4 rejected with reasons and row numbers">
+    <figcaption>For <code>02-missing-and-negative-15.csv</code>, the validator accepts 11 of 15 rows (73.33%). Four rejected rows produce six rejection reasons.</figcaption>
+  </figure>
+  <figure aria-label="Of 15 rows, 11 were accepted and 4 rejected">
+    <div class="quality-totals"><div>11 accepted · 73.33%</div><div>4 rejected</div></div>
+    <figcaption>Breakdown of the 15 rows read in this example.</figcaption>
+  </figure>
+  <div class="columns">
+    <div class="box"><h3>Choose an attempt</h3><p>The report shows the mode and processing time. Select an attempt ID for its summary, rejections and accepted calls.</p></div>
+    <div class="box"><h3>Find a problem row</h3><p>The report records the row number, <code>call_id</code> when known, and the reason. Use them to correct the input CSV.</p></div>
+  </div>
+  <p class="small after">Acceptance rate is the number of accepted rows divided by rows read. A partial file can show 100% for the received fragment. Check file status for delivery completeness.</p>
+  <div class="folio">A1 ETL SQL · data quality</div>
+</section>
+
+<section class="sheet" id="file-records">
+  <header class="heading"><p class="kicker">File report · tables</p><h2>Subscriber summary and rows</h2></header>
+  <figure>
+    <img src="../readme-images/subscriber-summary.png" alt="Subscriber table with successful call counts, duration and amounts">
+    <figcaption>The summary groups successful rows in the selected attempt by subscriber, with call counts, total seconds and amounts.</figcaption>
+  </figure>
+  <figure>
+    <img src="../readme-images/accepted-records.png" alt="Accepted records with row number, call, subscriber, start time, seconds and charge">
+    <figcaption>Match accepted completed calls to the CSV by row number. Each row shows the call and subscriber IDs, start time, duration and charge. All 11 accepted rows from the example are shown.</figcaption>
+  </figure>
+  <div class="columns">
+    <div class="box"><h3>Verify the total</h3><p>Find the subscriber in the summary. Compare duration and amount with their records in the same attempt.</p></div>
+    <div class="box"><h3>Check the current value</h3><p>Open the mart and history. After a correction, the current amount can differ from the original delivery.</p></div>
+  </div>
+  <p class="after"><a href="#report-views">View reports across files</a> · <a href="#history">Inspect adjustments</a></p>
+  <div class="folio">A1 ETL SQL · call details</div>
+</section>
+
+<section class="sheet" id="report-views">
+  <header class="heading"><p class="kicker">ETL · report types</p><h2>Choosing a report</h2></header>
+  <figure><img class="fit" style="--max:51mm" src="../readme-images/screen-reports-attempts.png" alt="Processing attempts with rows read, accepted and rejected">
+    <figcaption><strong>Attempts and data quality.</strong> Latest attempts for files received in the period. Open a file report for all attempts.</figcaption></figure>
+  <figure><img class="fit" style="--max:51mm" src="../readme-images/reports-calls.png" alt="Successful records filtered by subscriber ID with a source file link">
+    <figcaption><strong>Successful records.</strong> Search for an accepted call by start date and optionally subscriber ID. Follow the link to its source file.</figcaption></figure>
+  <figure><img class="fit" style="--max:51mm" src="../readme-images/screen-reports-mart.png" alt="Charge data mart with current amounts and delivery links">
+    <figcaption><strong>Charge data mart.</strong> Find the current version of a successful call by start date and subscriber. It includes later corrections.</figcaption></figure>
+  <p><strong>Files</strong> are filtered by receipt date. <strong>Correction history</strong> uses the time of change. The history also shows the call date separately. <a href="#history">More about changes</a>.</p>
+  <div class="folio">A1 ETL SQL · report views</div>
+</section>
+
+<section class="sheet" id="history">
+  <header class="heading"><p class="kicker">ETL · charge history</p><h2>Before and after values</h2></header>
+  <figure>
+    <img src="../readme-images/screen-reports-history.png" alt="Correction history expanded to compare fields before and after a change">
+    <figcaption>The comparison shows call date, change date, before and after values, and a link to the source delivery.</figcaption>
+  </figure>
+  <figure>
+    <img class="fit" style="--max:45mm" src="../readme-images/charges-added.png" alt="Charges added in the selected processing attempt">
+    <figcaption>In a file report, click Charges added or Charges corrected to view details for the selected attempt.</figcaption>
+  </figure>
+  <div class="columns">
+    <div class="box"><h3>Adjustment</h3><p>Changes to amount, time, subscriber, duration or status preserve the previous and new values. The mart shows the current record.</p></div>
+    <div class="box"><h3>Cancellation</h3><p>A later valid <code>failed</code> record removes the call from current successful charges. History retains the change.</p></div>
+  </div>
+  <p class="small after">Source receipt time determines version order. The pair <code>partner_id</code> and <code>call_id</code> is unique in the mart.</p>
+  <div class="folio">A1 ETL SQL · tracing adjustments</div>
+</section>
+
+<section class="sheet" id="exports">
+  <header class="heading"><p class="kicker">Reports · export</p><h2>PDF, CSV and email</h2></header>
+  <div class="picture-pair">
+    <figure><img class="fit" style="--max:42mm" src="../readme-images/screen-export-menu.png" alt="PDF, CSV and email menu"><figcaption>Choose Export list in the list, or Export report in a file report.</figcaption></figure>
+    <figure><img src="../readme-images/screen-export-save.png" alt="Report save location dialog"><figcaption>Fallback dialog when the system folder picker is unavailable.</figcaption></figure>
+  </div>
+  <figure>
+    <img class="fit" style="--max:48mm" src="../readme-images/screen-export-confirm.png" alt="Confirmation before emailing a report to the partner's configured address">
+    <figcaption>Before sending email, the service verifies SMTP configuration and the partner's address. Confirm to send.</figcaption>
+  </figure>
+  <table>
+    <thead><tr><th>Action</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>Export list</td><td>Files for the selected period with metrics from their latest attempts.</td></tr>
+      <tr><td>Export report</td><td>File details and quality metrics for the selected attempt, including row-level reasons and a summary.</td></tr>
+      <tr><td>Save PDF or CSV</td><td>Exports include pages beyond the current table, up to 10,000 rows per section.</td></tr>
+      <tr><td>Send email</td><td>Lists are sent as CSV and file reports as CSV and PDF. Confirmation is single-use and expires in five minutes.</td></tr>
+    </tbody>
+  </table>
+  <p class="small after">Export headings follow the interface language. Lists use the acceptance rate from the latest attempt, and file reports use the selected attempt.</p>
+  <div class="folio">A1 ETL SQL · sharing results</div>
+</section>
+
+<section class="sheet" id="airflow-details">
+  <header class="heading"><p class="kicker">Orchestration · Airflow 3.1.8</p><h2>Runs, schedule and logs</h2></header>
+  <div class="picture-pair">
+    <figure><img src="../readme-images/screen-airflow-trigger.png" alt="Confirmation for a manual queue run in resume mode"><figcaption>A manual trigger starts <code>partner_charges</code> in <code>resume</code> mode.</figcaption></figure>
+    <figure><img src="../readme-images/screen-airflow-schedule.png" alt="Configuring the daily Airflow processing time in Europe/Minsk"><figcaption>The schedule takes effect the next time Airflow reads the DAG. The default is 03:00 Minsk time.</figcaption></figure>
+  </div>
+  <figure>
+    <img src="../readme-images/screen-airflow-log.png" alt="The process_files task, its try number and Airflow log entries">
+    <figcaption>Open a run → <code>process_files</code> → attempt → Open log. The portal shows a filtered technical excerpt.</figcaption>
+  </figure>
+  <div class="flow" role="img" aria-label="Select a run, select a task and open the log">
+    <div><strong>DAG run</strong><span>Status, start, duration and type.</span></div>
+    <div><strong>select_scope</strong><span>Checks the mode and receipt date.</span></div>
+    <div><strong>process_files</strong><span>Starts the worker. Transient errors allow two retries.</span></div>
+  </div>
+  <table>
+    <thead><tr><th>Mode</th><th>When to use it</th></tr></thead>
+    <tbody>
+      <tr><td><code>resume</code></td><td>Process pending files. Retrying the same run skips attempts already recorded.</td></tr>
+      <tr><td><code>revalidate</code></td><td>Create a new attempt by receipt date, including processed files. Requires the stored source.</td></tr>
+      <tr><td><code>partner_spool_cleanup</code></td><td>Separate daily DAG. At 05:00 Minsk time it checks disk space and removes old processed sources if needed.</td></tr>
+    </tbody>
+  </table>
+  <p class="small after">Staff with the appropriate permissions can access Airflow and full logs. A successful DAG run may reject rows. The file report explains why.</p>
+  <div class="folio">A1 ETL SQL · workflow control</div>
+</section>
+
+<section class="sheet" id="reliability">
+  <header class="heading"><p class="kicker">Operations · limits and recovery</p><h2>Streaming without buffering a whole file</h2></header>
+  <div class="flow" role="img" aria-label="Streaming intake, 256 KiB reads, records up to 64 KiB and batch writes to Oracle">
+    <div><strong>1 GiB</strong><span>Default streaming file limit.</span></div>
+    <div><strong>256 KiB</strong><span>Worker read block.</span></div>
+    <div><strong>64 KiB</strong><span>Maximum logical CSV record size.</span></div>
+    <div><strong>1,000 / 2 MiB</strong><span>Batch limit by item count or estimated size.</span></div>
+  </div>
+  <figure>
+    <img src="../readme-images/screen-operations.png" alt="Handling size limits, full slots, low disk space, retries and cleanup">
+    <figcaption>Default operational decisions. The diagram maps HTTP statuses to operator actions and shows cleanup conditions.</figcaption>
+  </figure>
+  <table>
+    <thead><tr><th>Limit</th><th>Behavior</th></tr></thead>
+    <tbody>
+      <tr><td>Concurrent intake</td><td>Ten uploads per API or BFF process, including up to two large files. Files of 100 MiB or more or unknown length count as large. Full slots return <code>429</code>.</td></tr>
+      <tr><td>Storage</td><td>Queue quota of 8 GiB with 2 GiB free after reservations. Insufficient space returns <code>507</code>.</td></tr>
+      <tr><td>Compatibility</td><td>BFF multipart allows up to 8 MiB and CSV summaries up to 1 MiB. The default BFF streaming request timeout is 30 minutes.</td></tr>
+      <tr><td>ETL and Oracle</td><td>Up to two file handlers in a process with a 512 MiB virtual address space limit. An oversized record stops parsing with <code>record_too_large</code>.</td></tr>
+      <tr><td>Cleanup</td><td>Below 15% free space, cleanup selects sources confirmed as processed and older than 90 days. Oracle reports are retained.</td></tr>
+    </tbody>
+  </table>
+  <p class="small after">Configure these values through <code>A1_ETL_LIMITS_FILE</code>. Limits and batching bound concurrent resource use. Verify performance with partner volumes.</p>
+  <div class="folio">A1 ETL SQL · resilience</div>
+</section>
+
+<section class="sheet" id="api-details">
+  <header class="heading"><p class="kicker">Integration · requests and responses</p><h2>From CSV to JSON to the file report</h2></header>
+  <figure>
+    <div class="columns tight">
+      <pre aria-label="Sample input CSV">call_id,subscriber_id,start_time,duration_sec,cost,status
+
+readme-1001,demo-501,2026-11-27T10:00:00,120,5.50,completed</pre>
+      <pre aria-label="Sample receipt response">HTTP 201
+{
+  "data": {
+    "file_id": "…",
+    "state": "pending",
+    "upload_complete": true
+  },
+  "db_elapsed_ms": 4
+}</pre>
+    </div>
+    <figcaption>Left: CSV header and sample row. Right: example partner upload receipt. The service assigns actual IDs and timestamps.</figcaption>
+  </figure>
+  <figure>
+    <img class="crop" style="--max:76mm;--anchor:bottom" src="../readme-images/api.png" alt="CSV summary request form and JSON response">
+    <figcaption>The CSV summary immediately returns subscriber groups and input quality. Submitting a file to the partner queue is a separate operation.</figcaption>
+  </figure>
+  <table>
+    <thead><tr><th>Endpoint or report</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>Partner intake</td><td>Call <code>POST /api/v1/partner/files</code> with an <code>upload</code> token and raw CSV bytes. Read <code>file_id</code> from the response.</td></tr>
+      <tr><td>Processing result</td><td>Read file details, attempts and rows by <code>file_id</code> using a <code>read</code> token. API periods include <code>from</code> and exclude <code>to</code>.</td></tr>
+      <tr><td>SQL and PL/SQL</td><td>The API provides the best installment offer, daily usage statistics and table counts by prefix.</td></tr>
+    </tbody>
+  </table>
+  <p class="small after">Successful FastAPI application responses contain <code>data</code> and <code>db_elapsed_ms</code>. Amounts are decimal strings. The portal's BFF adds tokens on the server.</p>
+  <div class="folio">A1 ETL SQL · HTTP and Oracle</div>
+</section>
+
+<section class="sheet" id="runbook">
+  <header class="heading"><p class="kicker">Runbook · demo and pilot</p><h2>End-to-end walkthrough</h2></header>
+  <figure>
+    <div class="flow" role="img" aria-label="Upload a sample, start the workflow, review quality and verify the charge">
+      <div><strong>1 · CSV</strong><span>Choose the sample and get a receipt with <code>file_id</code>.</span></div>
+      <div><strong>2 · Run</strong><span>Run the queue and find <code>process_files</code>.</span></div>
+      <div><strong>3 · Quality</strong><span>Verify 15 read, 11 accepted and 4 rejected.</span></div>
+      <div><strong>4 · Mart</strong><span>Check the call, amount and source of the charge.</span></div>
+    </div>
+    <figcaption>Reproducible example using <code>02-missing-and-negative-15.csv</code>. This PDF shows its results.</figcaption>
+  </figure>
+  <table>
+    <thead><tr><th>What you need</th><th>Where to find it or what to check</th></tr></thead>
+    <tbody>
+      <tr><td>CSVs for manual testing</td><td><code>examples/partner-csv/</code>. The clean example yields 10/10 and the mixed example 11/15. Samples include repeats, an invalid header, truncation and encoding errors.</td></tr>
+      <tr><td>Generated test CSVs</td><td>The first <code>--demo</code> registers 25 files. Each <code>Записи о начислениях/&lt;file_id&gt;/</code> queue entry contains <code>payload</code> and <code>metadata.json</code> with the filename.</td></tr>
+      <tr><td>Stuck file</td><td>Correlate <code>file_id</code>, attempt ID and <code>dag_run_id</code>. Check Oracle readiness, task log, queue quota and final status.</td></tr>
+      <tr><td>Retry or correction</td><td>Use <code>resume</code> after a transient failure. To revalidate a stored source, use <code>revalidate</code> with a date. Submit a corrected CSV as a new delivery.</td></tr>
+    </tbody>
+  </table>
+  <div class="columns after">
+    <div class="box"><h3>Agree with the partner</h3><p>Schedule and time zone, size and expected row count, delivery integrity, correction format, SLA and report recipient.</p></div>
+    <div class="box"><h3>Pilot acceptance</h3><p>Test a normal and a damaged CSV, resubmission, correction, cancellation, partner isolation and queue recovery after failure.</p></div>
+  </div>
+  <div class="box warn after"><h3>Billing reconciliation</h3><p>Check the mart and history against agreed reference data. Agree separately on the billing source, matching keys, tolerances and owners.</p></div>
+  <p class="small after">From the project root, run <code>./scripts/local-up.sh --demo</code>. Once ready, open the <a href="http://127.0.0.1:3000/">portal</a>, <a href="http://127.0.0.1:8000/docs">Swagger</a> and <a href="http://127.0.0.1:8080/">Airflow</a>. Full instructions are in the <a href="https://github.com/OctaDim/A1_ETL_SQL">project repository</a>.</p>
+  <div class="folio">A1 ETL SQL · verifying results</div>
+</section>
+
+<section class="sheet" id="api-fastapi">
+  <header class="heading"><p class="kicker">API reference · FastAPI</p><h2>Diagnostics, SQL and summaries</h2></header>
+  <figure>
+    <img src="../readme-images/screen-api-basics.png" alt="FastAPI operation map for diagnostics, SQL, CSV and documentation routes">
+    <figcaption>The diagram shows direct FastAPI calls. SQL exercises use a separate Oracle training dataset.</figcaption>
+  </figure>
+  <table>
+    <thead><tr><th>Operation</th><th>Inputs and result</th></tr></thead>
+    <tbody>
+      <tr><td><code>GET /health</code> · <code>GET /health/api</code></td><td>No parameters. The first checks SQL and the second checks that the HTTP application responds.</td></tr>
+      <tr><td><code>GET /api/v1/partner/upload/health</code></td><td>Requires an <code>upload</code> token. Checks queue write access and Oracle connectivity. Returns <code>200</code> or <code>503</code>.</td></tr>
+      <tr><td><code>GET /api/v1/phones/best-installment</code></td><td>No parameters. Returns model, minimum payment and color count, or <code>null</code> if none qualifies.</td></tr>
+      <tr><td><code>GET /api/v1/usage/files/daily</code></td><td>Optional <code>report_date</code>. Defaults to the previous day in <code>Europe/Minsk</code>. Demo date: 2026-11-01.</td></tr>
+      <tr><td><code>GET /api/v1/tables/prefix-count</code></td><td>No parameters. Returns DS and REF table counts, total and a PL/SQL message.</td></tr>
+      <tr><td><code>POST /api/v1/calls/summary</code></td><td>Raw CSV, up to 1 MiB by default. Returns subscriber aggregates and validation quality.</td></tr>
+    </tbody>
+  </table>
+  <p class="small after">OpenAPI is at <code>/openapi.json</code>, Swagger UI at <code>/docs</code> and ReDoc at <code>/redoc</code>. Swagger also provides <code>/docs/oauth2-redirect</code>. Documentation pages support GET and HEAD.</p>
+  <div class="folio">A1 ETL SQL · FastAPI reference</div>
+</section>
+
+<section class="sheet" id="api-partner">
+  <header class="heading"><p class="kicker">API reference · partner operations</p><h2>From intake to the mart</h2></header>
+  <figure>
+    <img src="../readme-images/screen-api-partner.png" alt="All partner FastAPI routes with inputs and results">
+    <figcaption>All paths use the <code>/api/v1/partner</code> prefix. Uploads require <code>upload</code> permission and reports require <code>read</code>.</figcaption>
+  </figure>
+  <table class="dense">
+    <thead><tr><th>Operation</th><th>Main inputs</th></tr></thead>
+    <tbody>
+      <tr><td><code>POST /files</code></td><td>Raw file bytes. <code>Content-Length</code> and filename headers are optional. <code>X-Filename-UTF8</code> takes precedence. Receipt: 201/202.</td></tr>
+      <tr><td><code>GET /files</code></td><td>Required period, optional pagination and <code>order</code>.</td></tr>
+      <tr><td><code>GET /files/{file_id}</code></td><td>Required ID, optional pagination for attempts.</td></tr>
+      <tr><td><code>GET /file-reports</code></td><td>Required period. Supply <code>file_id</code> for one delivery.</td></tr>
+      <tr><td><code>GET /files/{file_id}/report</code></td><td>Required ID, optional <code>attempt_id</code>, <code>limit</code>, <code>summary_offset</code> and <code>rejection_offset</code>.</td></tr>
+      <tr><td><code>GET /files/{file_id}/records</code></td><td>Required ID, optional <code>attempt_id</code> and pagination.</td></tr>
+      <tr><td><code>GET /files/{file_id}/history</code></td><td>Required ID, optional <code>attempt_id</code>, <code>kind</code> and pagination.</td></tr>
+      <tr><td><code>GET /calls</code> · <code>GET /mart</code></td><td>Period by <code>start_time</code>, optional <code>subscriber_id</code> and pagination.</td></tr>
+      <tr><td><code>GET /history</code></td><td>Period by <code>edited</code>, optional <code>call_id</code> and pagination.</td></tr>
+      <tr><td><code>GET /available-days</code></td><td>Period up to 32 days and required <code>report</code>. Filters depend on the report.</td></tr>
+    </tbody>
+  </table>
+  <p class="small after"><code>file_id</code> is 32 lowercase hex characters. <code>attempt_id</code> is an integer ≥ 1. Supply ISO dates in <code>from</code> and <code>to</code>. Pagination uses <code>limit</code> 1–500 and <code>offset</code> ≥ 0. See the README for full response schemas and examples.</p>
+  <div class="folio">A1 ETL SQL · partner contract</div>
+</section>
+
+<section class="sheet" id="api-bff">
+  <header class="heading"><p class="kicker">API reference · web gateway</p><h2>Sessions, operations and exports</h2></header>
+  <figure>
+    <img src="../readme-images/screen-api-bff.png" alt="BFF operations for sessions, sign-in, limits, catalog, service access and exports">
+    <figcaption>Routes start with <code>/api/bff</code>. The gateway manages sessions, verifies permissions and calls FastAPI or Airflow with server-side credentials.</figcaption>
+  </figure>
+  <div class="columns">
+    <div class="box"><h3>Catalog requests</h3><p><code>POST /app/{operation}</code> accepts parameters defined by OpenAPI. Staff reads also require <code>partnerId</code>. Uploads use a stream or multipart within the respective limits.</p></div>
+    <div class="box"><h3>Exports and email</h3><p><code>POST /report-export</code> accepts an action, report scope and language. Sending email is a separate action using the returned confirmation.</p></div>
+  </div>
+  <p class="small after">Requests that change state check <code>Origin</code>. The <code>/upload-limits</code> route returns current limits to users with upload permission. Partner tokens remain on the server.</p>
+  <div class="folio">A1 ETL SQL · web gateway</div>
+</section>
+
+<section class="sheet" id="api-airflow">
+  <header class="heading"><p class="kicker">API reference · orchestration</p><h2>Run status and Airflow controls</h2></header>
+  <figure>
+    <img src="../readme-images/screen-api-airflow.png" alt="Airflow API operations for runs, tasks, attempts, logs, dates and schedules">
+    <figcaption>The <code>/api/bff/airflow</code> routes serve <code>partner_charges</code>. Reading history and triggering runs require separate permissions.</figcaption>
+  </figure>
+  <table>
+    <thead><tr><th>Action</th><th>Request details</th></tr></thead>
+    <tbody>
+      <tr><td>Run list and dates</td><td>Filter by start time with an exclusive end date. List <code>limit</code> is 1–100 and <code>offset</code> is 0–1,000,000. Calendar periods are limited to 31 days.</td></tr>
+      <tr><td>Manual trigger</td><td>Supply <code>confirmationId</code> as a UUID v4. Reusing the ID for the same user returns the existing run.</td></tr>
+      <tr><td>Runs, tasks and attempts</td><td>Pass <code>runId</code> in the path. Attempts and logs also require <code>taskId</code>. The <code>airflow.trigger</code> permission allows users to read their own triggered runs.</td></tr>
+      <tr><td>Log</td><td>Optional <code>tryNumber</code> defaults to 1. Up to 40 messages per selected attempt.</td></tr>
+      <tr><td>Schedule</td><td>GET returns the current time or 03:00. PATCH accepts <code>time</code> in <code>HH:MM</code> format in <code>Europe/Minsk</code>.</td></tr>
+    </tbody>
+  </table>
+  <p class="small after">For complete request, response and error fields, see the <a href="https://github.com/OctaDim/A1_ETL_SQL">repository README</a>.</p>
+  <div class="folio">A1 ETL SQL · Airflow control interface</div>
+</section>
+
+<section class="sheet" id="native-airflow">
+  <header class="heading"><p class="kicker">Service interfaces · Apache Airflow 3.1.8</p><h2>Airflow · Home</h2></header>
+  <figure>
+    <img src="../readme-images/native-airflow-home.png" alt="Airflow home page with Stats, Health, Pool Slots and History">
+    <figcaption>Native Airflow on the local demo. The home page shows overall orchestrator health and run history for the selected period.</figcaption>
+  </figure>
+  <table>
+    <thead><tr><th>Panel</th><th>How to use it</th></tr></thead>
+    <tbody>
+      <tr><td>Stats</td><td>Click Failed, Running or Active Dags to open workflows with that filter.</td></tr>
+      <tr><td>Health</td><td>Check the metadata database, scheduler and DAG processor. Triggerer is shown separately. Use FastAPI to check Oracle.</td></tr>
+      <tr><td>History</td><td>Select a period, then click the run or task instance count for a status. Counts include test runs.</td></tr>
+      <tr><td>Pool Slots</td><td>Shows Airflow pool capacity. CSV intake concurrency and ETL batch sizes are configured separately.</td></tr>
+    </tbody>
+  </table>
+  <p class="small after">Choose Go to Airflow in the portal or use the address in the startup output. The default is <a href="http://127.0.0.1:8080/">127.0.0.1:8080</a>. Access depends on Airflow account permissions.</p>
+  <div class="folio">A1 ETL SQL · Airflow Home</div>
+</section>
+
+<section class="sheet" id="native-airflow-list">
+  <header class="heading"><p class="kicker">Airflow · navigation</p><h2>Dags and Assets</h2></header>
+  <figure>
+    <img class="crop" style="--max:84mm" src="../readme-images/native-airflow-list.png" alt="Dags listing partner_charges and partner_spool_cleanup with filters and upcoming runs">
+    <figcaption>Filter Dags by latest run status, activity or favorites. Click a workflow name for details. Latest Run opens the run directly.</figcaption>
+  </figure>
+  <figure>
+    <img class="crop" style="--max:52mm" src="../readme-images/native-airflow-assets.png" alt="Assets page in the local Airflow UI">
+    <figcaption>Assets shows Airflow datasets and their events. A1 ETL schedules processing and cleanup by time and stores delivery status in the Oracle registry.</figcaption>
+  </figure>
+  <table>
+    <thead><tr><th>DAG</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>partner_charges</code></td><td>Processes the queue and records quality, current charges and history. Runs daily at 03:00 Minsk time by default and supports manual triggers.</td></tr>
+      <tr><td><code>partner_spool_cleanup</code></td><td>Separate disk check, by default at 05:00 Minsk time. Removes old processed sources when space is low.</td></tr>
+    </tbody>
+  </table>
+  <p class="small after">Browse opens run and task lists across DAGs. In Admin, administrators manage Airflow settings, including pools and variables.</p>
+  <div class="folio">A1 ETL SQL · workflow list</div>
+</section>
+
+<section class="sheet" id="native-airflow-browse">
+  <header class="heading"><p class="kicker">Airflow · Browse</p><h2>Run and task lists across DAGs</h2></header>
+  <figure>
+    <img class="crop" style="--max:77mm" src="../readme-images/native-airflow-run-list.png" alt="Dag Runs list with statuses, types and filters">
+    <figcaption>Dag Runs lists runs across DAGs. Filter by DAG, period and state, then open a run by ID.</figcaption>
+  </figure>
+  <figure>
+    <img class="crop" style="--max:77mm" src="../readme-images/native-airflow-task-list.png" alt="Task Instances list with task IDs and states">
+    <figcaption>Task Instances lists individual task executions. Match the DAG, run, task ID, state, try number and duration.</figcaption>
+  </figure>
+  <div class="box"><h3>When to use these screens</h3><p>Home shows system-wide issues, Dag Runs locates a problem run and Task Instances identifies the task. For a known <code>partner_charges</code> run, open its Runs tab directly.</p></div>
+  <div class="folio">A1 ETL SQL · finding a run</div>
+</section>
+
+<section class="sheet" id="native-dag">
+  <header class="heading"><p class="kicker">Service interfaces · partner_charges DAG</p><h2>DAG · Overview, Grid and Graph</h2></header>
+  <figure>
+    <img class="crop" style="--max:84mm" src="../readme-images/native-dag-overview.png" alt="DAG Overview with schedule, version, tabs, Grid and duration chart">
+    <figcaption>Overview shows the schedule, latest and next runs, owner, DAG version and recent durations. The Grid on the left maps task rows to run columns.</figcaption>
+  </figure>
+  <figure>
+    <img class="crop" style="--max:67mm;--anchor:center" src="../readme-images/native-dag-graph.png" alt="Airflow Graph showing the dependency between select_scope and process_files">
+    <figcaption>Graph shows execution order. <code>select_scope</code> validates parameters, then <code>process_files</code> starts Python ETL.</figcaption>
+  </figure>
+  <div class="columns">
+    <div class="box"><h3>Grid</h3><p>Select a column for a run or a cell for a task execution. Color and label indicate state.</p></div>
+    <div class="box"><h3>Graph</h3><p>Use the control next to Grid to switch views. Select a graph node to open a task and trace its dependencies.</p></div>
+  </div>
+  <div class="folio">A1 ETL SQL · DAG structure</div>
+</section>
+
+<section class="sheet" id="native-dag-run">
+  <header class="heading"><p class="kicker">DAG · Runs</p><h2>Run history and details</h2></header>
+  <figure>
+    <img class="crop" style="--max:71mm" src="../readme-images/native-dag-runs.png" alt="Runs tab for partner_charges with run history">
+    <figcaption>Runs shows the history of one DAG. Filter runs, open one by time or ID, and compare manual and scheduled runs.</figcaption>
+  </figure>
+  <figure>
+    <img class="crop" style="--max:79mm" src="../readme-images/native-dag-run.png" alt="Successful run details with duration and two task instances">
+    <figcaption>Run details show state, start, end, duration, initiator and DAG version. In Task Instances, check each task's status and try number.</figcaption>
+  </figure>
+  <p>Asset Events, Audit Log, Code and Details show information for the selected run. <strong>Clear Dag Run</strong> and <strong>Mark Dag Run as…</strong> change state in Airflow. Use the run and task links to inspect executions.</p>
+  <div class="folio">A1 ETL SQL · run details</div>
+</section>
+
+<section class="sheet" id="native-dag-logs">
+  <header class="heading"><p class="kicker">DAG · Tasks and Task Instance</p><h2>Tasks, attempts and logs</h2></header>
+  <figure>
+    <img class="crop" style="--max:71mm" src="../readme-images/native-dag-tasks.png" alt="Tasks tab listing select_scope and process_files">
+    <figcaption>Tasks lists the DAG's tasks. From an open run, select its <code>process_files</code> instance to inspect that execution.</figcaption>
+  </figure>
+  <figure>
+    <img class="crop" style="--max:87mm" src="../readme-images/native-dag-task-instance.png" alt="The process_files task instance with attempt and technical log">
+    <figcaption>Logs shows the selected attempt. Look for worker start and end events, file processing and technical failure reasons.</figcaption>
+  </figure>
+  <p><strong>To diagnose a failure,</strong> match the run ID, task name, try number and file ID. For data errors, open the quality report. A successful Airflow run can include rejected rows.</p>
+  <div class="folio">A1 ETL SQL · task diagnostics</div>
+</section>
+
+<section class="sheet" id="native-dag-task-data">
+  <header class="heading"><p class="kicker">DAG · Task Instance tabs</p><h2>Task parameters and diagnostics</h2></header>
+  <figure>
+    <img class="crop" style="--max:55mm" src="../readme-images/native-dag-task-rendered-templates.png" alt="Rendered Templates for a process_files instance">
+    <figcaption><strong>Rendered Templates</strong> shows the values substituted into template fields. Check the task inputs after Airflow applies its execution context.</figcaption>
+  </figure>
+  <figure>
+    <img class="crop" style="--max:55mm" src="../readme-images/native-dag-task-xcom.png" alt="XCom tab for a process_files task instance">
+    <figcaption><strong>XCom</strong> shows values passed between tasks. <code>select_scope</code> passes the mode and date to <code>process_files</code>. Oracle stores registered deliveries and reports.</figcaption>
+  </figure>
+  <figure>
+    <img class="crop" style="--max:58mm" src="../readme-images/native-dag-task-details.png" alt="Details tab for a process_files instance">
+    <figcaption><strong>Details</strong> shows execution metadata. Match the time, state and version to the relevant attempt log.</figcaption>
+  </figure>
+  <p class="small">The same screen includes Asset Events, Audit Log and Code. Logs support level and source filters, full-screen mode and download.</p>
+  <div class="folio">A1 ETL SQL · task instance data</div>
+</section>
+
+<section class="sheet" id="native-dag-calendar">
+  <header class="heading"><p class="kicker">DAG · Calendar and Backfills</p><h2>Calendar and historical runs</h2></header>
+  <figure>
+    <img class="crop" style="--max:84mm" src="../readme-images/native-dag-calendar.png" alt="Calendar tab with daily DAG runs">
+    <figcaption>Calendar groups runs by day. Select a date with activity to open a run.</figcaption>
+  </figure>
+  <figure>
+    <img class="crop" style="--max:64mm" src="../readme-images/native-dag-backfills.png" alt="Backfills tab for partner_charges">
+    <figcaption>Backfills is Airflow's mechanism for a series of runs over a date range. Check the status of existing series in the list.</figcaption>
+  </figure>
+  <p>To recheck a partner delivery, pass <code>mode=revalidate</code> and <code>receipt_date</code> in a manual run. Use the receipt date. A November 25 call can belong to a delivery received on November 27.</p>
+  <div class="folio">A1 ETL SQL · calendar and historical periods</div>
+</section>
+
+<section class="sheet" id="native-dag-trigger">
+  <header class="heading"><p class="kicker">DAG · Trigger</p><h2>Trigger a run with parameters</h2></header>
+  <figure>
+    <img class="crop" style="--max:117mm" src="../readme-images/native-dag-trigger.png" alt="Trigger DAG form with mode and receipt_date">
+    <figcaption>In Trigger, select Single Run, choose a mode and supply the receipt date when required. The first task, <code>select_scope</code>, validates the parameters.</figcaption>
+  </figure>
+  <table>
+    <thead><tr><th>Input</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>mode = resume</code></td><td>Processes pending files. Without a date it selects the entire queue. Manual runs from the portal use this mode.</td></tr>
+      <tr><td><code>mode = revalidate</code></td><td>Revalidates files received on the specified day and records a new attempt. A date is required.</td></tr>
+      <tr><td><code>receipt_date</code></td><td>Calendar receipt date in Europe/Minsk, format <code>YYYY-MM-DD</code>. Optional for <code>resume</code>.</td></tr>
+    </tbody>
+  </table>
+  <p class="small after">After confirmation, find the new run under Runs. Airflow task retries use a stable identifier to avoid reapplying a file attempt that was already committed.</p>
+  <div class="folio">A1 ETL SQL · run parameters</div>
+</section>
+
+<section class="sheet" id="native-dag-inspection">
+  <header class="heading"><p class="kicker">DAG · audit and configuration</p><h2>Audit Log, Code and Details</h2></header>
+  <figure>
+    <img class="crop" style="--max:54mm" src="../readme-images/native-dag-audit.png" alt="Audit Log tab showing DAG actions and event times">
+    <figcaption><strong>Audit Log</strong> lists recorded Airflow actions. Use it to find who performed a DAG operation and when.</figcaption>
+  </figure>
+  <figure>
+    <img class="crop" style="--max:55mm" src="../readme-images/native-dag-code.png" alt="Code tab with a version of the DAG source">
+    <figcaption><strong>Code</strong> displays the source version available in Airflow. Check the schedule, parameters and task dependencies.</figcaption>
+  </figure>
+  <figure>
+    <img class="crop" style="--max:57mm" src="../readme-images/native-dag-details.png" alt="Details tab with DAG fields and run settings">
+    <figcaption><strong>Details</strong> shows DAG metadata, including configuration and limits. Check the version if the source changed between runs.</figcaption>
+  </figure>
+  <p class="small">Business results, row rejection reasons and charge history are in A1 ETL reports. Airflow tabs show orchestration state.</p>
+  <div class="folio">A1 ETL SQL · version and action tracking</div>
+</section>
+
+<section class="sheet" id="native-dag-cleanup">
+  <header class="heading"><p class="kicker">DAG · partner_spool_cleanup</p><h2>Source cleanup workflow</h2></header>
+  <figure>
+    <img class="crop" style="--max:98mm" src="../readme-images/native-dag-cleanup.png" alt="Native partner_spool_cleanup DAG showing its schedule and cleanup_partner_files task">
+    <figcaption>A separate DAG checks disk space. Runs and Logs show executions of <code>cleanup_partner_files</code>.</figcaption>
+  </figure>
+  <div class="flow" role="img" aria-label="Low disk space, an old processed file and removal of its source bytes">
+    <div><strong>Below 15%</strong><span>Free volume space falls below the threshold.</span></div>
+    <div><strong>Older than 90 days</strong><span>Oracle confirms the final file attempt.</span></div>
+    <div><strong>Source removal</strong><span>Oracle reports and history are retained.</span></div>
+  </div>
+  <p class="after">By default, the scheduled run checks disk space daily at 05:00 Minsk time. It removes the oldest eligible files first until space recovers or no candidates remain. Manual runs skip the cleanup task.</p>
+  <div class="folio">A1 ETL SQL · source retention</div>
+</section>
+
+
+<section class="sheet" id="file-lifecycle">
+  <header class="heading"><p class="kicker">Data · from intake to source removal</p><h2>CSV file lifecycle</h2></header>
+  <figure>
+    <div class="schema" role="img" aria-label="Streaming upload, queue publication, validation and Oracle commit, then conditional source cleanup after 90 days">
+      <h3>Intake, validation and publication</h3>
+      <div class="flow after">
+        <div><strong>HTTP intake</strong><span>The file is streamed. Size and slots are checked. The server issues a <code>file_id</code>.</span></div>
+        <div><strong>Private queue</strong><span>Source bytes and SHA-256 are stored with the receipt.</span></div>
+        <div><strong>Processing DAG</strong><span>Python validates UTF-8, columns, amounts and duplicates. Errors link to rows.</span></div>
+        <div><strong>Oracle</strong><span>Row batches, reasons, mart and history. One <code>COMMIT</code> per file.</span></div>
+      </div>
+      <div class="schema-link">Separate <code>partner_spool_cleanup</code> DAG · daily check at 05:00 Minsk time</div>
+      <div class="flow after">
+        <div><strong>Disk free &lt; 15%</strong><span>Free volume space falls below the threshold.</span></div>
+        <div><strong>Age &gt; 90 days</strong><span>Based on confirmed receipt time.</span></div>
+        <div><strong>Final attempt</strong><span>Oracle confirms a final status and a matching receipt.</span></div>
+        <div><strong>Source removal</strong><span>All conditions met. Files are removed oldest first.</span></div>
+      </div>
+      <div class="schema-link">If a condition fails, the source stays in the queue. Oracle reports are retained.</div>
+    </div>
+    <figcaption>The disk threshold and age are local profile settings. Cleanup stops when space is sufficient or there are no eligible sources left.</figcaption>
+  </figure>
+  <table>
+    <thead><tr><th>Data</th><th>Retention period or rule</th></tr></thead>
+    <tbody>
+      <tr><td>Original CSV bytes</td><td>In the queue. Files strictly older than 90 days are eligible for removal when space is low and processing is confirmed. They may be retained longer.</td></tr>
+      <tr><td>Oracle attempt summaries and row details</td><td>The configuration targets 60 days for summaries and 30 days for details. The current cleanup DAG retains these records.</td></tr>
+      <tr><td>Mart and adjustment history</td><td>Retained indefinitely in this profile. Available after CSV cleanup.</td></tr>
+    </tbody>
+  </table>
+  <p class="small after"><code>revalidate</code> reads the stored source. If cleanup removed it, request the CSV from the partner again.</p>
+  <p class="after"><a href="#native-dag-cleanup">Cleanup DAG details</a> · <a href="#native-swagger">Next section · Swagger UI</a></p>
+  <div class="folio">A1 ETL SQL · intake, retention and automatic cleanup</div>
+</section>
+
+<section class="sheet" id="native-swagger">
+  <header class="heading"><p class="kicker">Service interfaces · OpenAPI</p><h2>Swagger UI · operation catalog</h2></header>
+  <figure>
+    <img src="../readme-images/native-swagger-home.png" alt="Swagger UI listing Partner ETL operations and core FastAPI routes">
+    <figcaption>Swagger UI loads <code>/openapi.json</code>. Each entry shows the HTTP method, path and short operation name. Click a row to expand parameters and responses.</figcaption>
+  </figure>
+  <div class="columns">
+    <div class="box"><h3>Partner ETL</h3><p>Uploads, available dates, file details, reports, successful records, the mart and adjustment history.</p></div>
+    <div class="box"><h3>Other operations</h3><p>Readiness, SQL and PL/SQL, and CSV summaries. The Schemas section lists models included in OpenAPI.</p></div>
+  </div>
+  <p class="small after">The default FastAPI address is <a href="http://127.0.0.1:8000/docs">127.0.0.1:8000/docs</a>. Screenshots use an instance on an alternative port. You can select a port when starting a separate local stack.</p>
+  <div class="folio">A1 ETL SQL · Swagger UI</div>
+</section>
+
+<section class="sheet" id="native-swagger-parameters">
+  <header class="heading"><p class="kicker">Swagger UI · Parameters</p><h2>Inputs, values and limits</h2></header>
+  <figure>
+    <img class="crop" style="--max:95mm" src="../readme-images/native-swagger-parameters.png" alt="Expanded GET partner files parameters with limit, offset, order, from and to">
+    <figcaption><code>GET /api/v1/partner/files</code> shows the query fields. The <code>from</code> and <code>to</code> dates are marked required. Other fields show types, bounds and defaults.</figcaption>
+  </figure>
+  <figure>
+    <img class="fit" style="--max:51mm" src="../readme-images/native-swagger-upload.png" alt="Swagger UI showing 201, 429 and 507 for partner uploads">
+    <figcaption>Upload documentation includes 201, 429 and 507. The handler streams the body and validates headers.</figcaption>
+  </figure>
+  <p>Open <strong>Try it out</strong>to fill in parameters. For protected calls, supply <code>Authorization: Bearer &lt;token&gt;</code> in an HTTP client or use the A1 ETL catalog session. The direct FastAPI contract documents streaming and application upload headers.</p>
+  <p class="after"><a href="#api-partner">Partner API parameters</a></p>
+  <div class="folio">A1 ETL SQL · Swagger parameters</div>
+</section>
+
+<section class="sheet" id="native-swagger-execute">
+  <header class="heading"><p class="kicker">Swagger UI · Try it out</p><h2>Request, HTTP status and JSON</h2></header>
+  <figure>
+    <img class="crop" style="--max:145mm" src="../readme-images/native-swagger-execute.png" alt="Actual GET health api request in Swagger with HTTP 200 and readiness true">
+    <figcaption>The screenshot shows <code>GET /health/api</code> on the local demo. Swagger shows the request URL, generated curl command and actual HTTP 200 response.</figcaption>
+  </figure>
+  <div class="flow" role="img" aria-label="Open an operation, supply parameters, execute it and read the response">
+    <div><strong>Open the method</strong><span>Check the path and inputs.</span></div>
+    <div><strong>Try it out</strong><span>Complete required fields.</span></div>
+    <div><strong>Execute</strong><span>Inspect the HTTP status, JSON and headers.</span></div>
+  </div>
+  <p class="after">The <strong>Responses</strong> section uses schema values to describe the contract. The <strong>Server response</strong> section appears after execution and contains the actual result. Use <code>GET /health</code> to check Oracle connectivity.</p>
+  <div class="folio">A1 ETL SQL · requests from Swagger</div>
+</section>
+
+<section class="sheet" id="native-redoc">
+  <header class="heading"><p class="kicker">Service interfaces · OpenAPI</p><h2>ReDoc · navigating the contract</h2></header>
+  <figure>
+    <img src="../readme-images/native-redoc-home.png" alt="ReDoc showing operation navigation, Available Days parameters and response examples">
+    <figcaption>ReDoc reads the same <code>/openapi.json</code> schema. The left pane has search and operation groups, the center has parameters, and the right shows method, address and response examples.</figcaption>
+  </figure>
+  <div class="columns">
+    <div class="box"><h3>Find a route</h3><p>Enter a search term or expand Partner ETL. Open an operation and check both method and path.</p></div>
+    <div class="box"><h3>Share the schema</h3><p>Use Download at the top for the OpenAPI JSON. Open a response example on the right and use Copy to copy it.</p></div>
+  </div>
+  <p class="small after">The default address is <a href="http://127.0.0.1:8000/redoc">127.0.0.1:8000/redoc</a>. Read the contract in ReDoc. Run requests in Swagger UI, the A1 ETL catalog or an HTTP client.</p>
+  <div class="folio">A1 ETL SQL · ReDoc</div>
+</section>
+
+<section class="sheet" id="native-redoc-parameters">
+  <header class="heading"><p class="kicker">ReDoc · parameters and responses</p><h2>Reading requirements and errors</h2></header>
+  <figure>
+    <img class="fit" style="--max:126mm" src="../readme-images/native-redoc-validation.png" alt="ReDoc List Files operation showing required dates, pagination limits and a 422 example">
+    <figcaption>For <code>GET /api/v1/partner/files</code>, Required marks the mandatory dates. The right pane shows a sample 422 validation response.</figcaption>
+  </figure>
+  <table>
+    <thead><tr><th>Where to look</th><th>What to check</th></tr></thead>
+    <tbody>
+      <tr><td>Query / Path</td><td>Where to send each parameter, whether it is required, its type and limits.</td></tr>
+      <tr><td>Response samples</td><td>Check the HTTP status and JSON format. For 422, inspect <code>detail</code>. The example is generated from the schema.</td></tr>
+      <tr><td>Direct project contract</td><td>Documents application headers, actual data fields, units, tokens, CSV formats and intake errors.</td></tr>
+    </tbody>
+  </table>
+  <p class="after"><a href="#api-fastapi">Back to the FastAPI reference</a> · <a href="#workflow">Back to the beginning</a></p>
+  <div class="folio">A1 ETL SQL · integration contract</div>
+</section>
+
+</main>
+</body>
+</html>

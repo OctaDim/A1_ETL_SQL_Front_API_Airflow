@@ -1,8 +1,8 @@
 import { writeFile } from "node:fs/promises";
 import { chromium } from "../../frontend/node_modules/playwright/index.mjs";
 
-const layout = new URL("./layout.html", import.meta.url);
-const output = new URL("../../README.PDF", import.meta.url);
+const layout = new URL("./layout.en.html", import.meta.url);
+const outputs = ["../../README.pdf", "../../README_ENG.pdf"];
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE });
 
 try {
@@ -34,8 +34,10 @@ try {
     throw new Error("Количество страниц PDF отличается от макета.");
   }
 
-  await writeFile(output, pdf);
-  console.log("README.PDF · " + pages.length + " стр.");
+  for (const output of outputs) {
+    await writeFile(new URL(output, import.meta.url), pdf);
+  }
+  console.log("README.pdf and README_ENG.pdf · " + pages.length + " pages");
 } finally {
   await browser.close();
 }

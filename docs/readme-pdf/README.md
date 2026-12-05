@@ -1,22 +1,15 @@
-# Макет README.PDF
+# Building the illustrated guide
 
-[layout.html](layout.html) открывается локально в браузере. Снимки и схемы встроены. Тексты, таблицы, подписи, блоки и CSS находятся перед данными изображений.
+[layout.en.html](layout.en.html) is the English print layout. Open it locally with the adjacent [image directory](../readme-images) in place. Each A4 page is a section with a unique ID. Use that ID for table-of-contents links and keep each caption with its figure. Page numbers are automatic.
 
-## Редактирование
+With the frontend dependencies and Playwright Chromium installed, run this from the repository root:
 
-- Каждая страница — `<section class="sheet" id="…">`. Меняйте её текст или скопируйте секцию и присвойте ей новый `id`. Нижняя строка `class="folio"` нумеруется автоматически.
-- Внутренние ссылки используют `id` страницы. За изображением идёт подпись `figcaption`.
-- Для существующей иллюстрации укажите ключ в `data-image`. Ключи есть в объекте `embedded-images` в конце макета. Для нового PNG можно использовать `src` с путём от каталога макета, добавив `alt`.
-- Если текст вышел за нижнюю строку страницы, перенесите часть материала в новую секцию. `build.mjs` проверяет эту границу.
-
-## Сохранение PDF
-
-Откройте [layout.html](layout.html) в Chrome или Chromium. Выберите **Печать → Сохранить как PDF**. Установите A4, поля **Нет** и масштаб 100%. Включите печать фона и выключите колонтитулы браузера. Сохраните как [README.PDF](../../README.PDF).
-
-Для повторной сборки из корня проекта с уже установленными зависимостями frontend и Chromium Playwright:
-
-```bash
+```sh
 node docs/readme-pdf/build.mjs
 ```
 
-При использовании локального Chromium передайте его путь в `CHROMIUM_EXECUTABLE`. Скрипт сохраняет PDF в корень проекта.
+Set `CHROMIUM_EXECUTABLE` to use a local Chromium executable. The build waits for fonts and images, checks content against the footer on each page, and writes identical PDFs to [README.pdf](../../README.pdf) and [README_ENG.pdf](../../README_ENG.pdf).
+
+For a manual preview, print from Chromium with A4 paper, no margins, 100% scale, background graphics enabled and browser headers and footers disabled.
+
+The original Russian edition is [README_RU.pdf](../../README_RU.pdf). Its self-contained [layout.html](layout.html) is available for reference.
